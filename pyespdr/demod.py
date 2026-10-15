@@ -560,8 +560,11 @@ def write_products(template: Spectrum, products: dict[str, np.ndarray],
     """Write the demodulated spectra as S2D files, one per product.
 
     The first exposure of fibre B is used as the template, because fibre B
-    carries the order set the products are on and the wavelength extensions are
-    passed through unchanged.
+    carries the order set the products are on.  The products themselves are on
+    fibre A's grid, though -- :func:`demodulate` resamples fibre B onto it -- so
+    the wavelength extensions are replaced by those of the same exposure's
+    fibre A, restricted to the matched orders.  Left as fibre B's, every line
+    would be labelled ~0.3 pixels (some 0.25 km/s) to the red.
 
     Products land next to their inputs unless ``outdir`` says otherwise; a
     recipe run under pyesorex passes ``"."``, since pyesorex collects products
@@ -577,6 +580,12 @@ def write_products(template: Spectrum, products: dict[str, np.ndarray],
     else:
         raise ValueError(f"Template {base!r} is not a fibre B S2D product")
 
+    twin = _fibre_a_twin(template, inputs)
+    keep = match_orders(twin.wave, template.wave)
+    with fits.open(twin.filename) as hdul_a:
+        grid = {ext: hdul_a[ext].data[keep].copy() for ext in WAVE_EXTENSIONS
+                if ext in hdul_a}
+
     written: list[tuple[str, str]] = []
     todo = [(PRO_CATG_I, "I", "I_ERR"), (PRO_CATG_STOKES, "STOKES", "STOKES_ERR")]
     if "NULL" in products:
@@ -587,11 +596,27 @@ def write_products(template: Spectrum, products: dict[str, np.ndarray],
         with fits.open(template.filename) as hdul:
             hdul["SCIDATA"].data = _filled(products[flux_key])
             hdul["ERRDATA"].data = _filled(products[err_key])
+            for ext, data in grid.items():
+                hdul[ext].data = data
             _set_product_header(hdul[0].header, catg, inputs, stokes,
                                 version, int(products.get("NCYCLE", 1)))
             hdul.writeto(outname, overwrite=True)
         written.append((outname, catg))
     return written
+
+
+#: The per-pixel wavelength and pixel-width extensions of an S2D file.
+WAVE_EXTENSIONS = ("WAVEDATA_VAC_BARY", "WAVEDATA_AIR_BARY",
+                   "DLLDATA_VAC_BARY", "DLLDATA_AIR_BARY")
+
+
+def _fibre_a_twin(template: Spectrum, inputs: Sequence[Spectrum]) -> Spectrum:
+    """The fibre A spectrum from the same exposure as a fibre B one."""
+    for spec in inputs:
+        if (spec.fiber == "A" and abs(spec.mjd - template.mjd) < 1e-9
+                and abs(spec.angle - template.angle) < 1e-6):
+            return spec
+    raise ValueError(f"No fibre A input from the exposure of {template.filename}")
 
 
 def _filled(a) -> np.ndarray:
