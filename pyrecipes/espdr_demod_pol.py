@@ -124,8 +124,8 @@ class DemodPol(cpl.ui.PyRecipe):
         inputs = [s for cycle in zip(cycles_a, cycles_b)
                   for pair in zip(*cycle) for s in pair]
         # pyesorex collects products from the working directory.
-        return write_products(cycles_b[0][0], products, inputs, stokes,
-                              outdir=".", version=VERSION)
+        return write_products(cycles_b[0][0], cycles_a[0][0], products, inputs,
+                              stokes, outdir=".", version=VERSION)
 
 
 def _sort_frames(frameset: cpl.ui.FrameSet):

@@ -316,8 +316,8 @@ def demodulate(seq_a: Sequence[Spectrum], seq_b: Sequence[Spectrum],
 
     ``seq_a`` and ``seq_b`` must already be in angle order and matched to each
     other exposure by exposure.  Returns intensity, Stokes and (for a
-    4-exposure sequence) null spectra with their errors, all on the wavelength
-    scale of fibre B's orders.
+    4-exposure sequence) null spectra with their errors, all on fibre A's grid
+    of the first exposure, restricted to the orders fibre B has.
     """
     npairs = len(seq_a) // 2
     if len(seq_b) != len(seq_a):
@@ -553,7 +553,8 @@ def _check_wavelengths(waves: Sequence[np.ndarray], delta: float = 0.1) -> None:
                              f"frames: {starts}")
 
 
-def write_products(template: Spectrum, products: dict[str, np.ndarray],
+def write_products(template: Spectrum, fibre_a: Spectrum,
+                   products: dict[str, np.ndarray],
                    inputs: Sequence[Spectrum], stokes: str,
                    outdir: str | None = None,
                    version: str = "0.1") -> list[tuple[str, str]]:
@@ -562,8 +563,8 @@ def write_products(template: Spectrum, products: dict[str, np.ndarray],
     The first exposure of fibre B is used as the template, because fibre B
     carries the order set the products are on.  The products themselves are on
     fibre A's grid, though -- :func:`demodulate` resamples fibre B onto it -- so
-    the wavelength extensions are replaced by those of the same exposure's
-    fibre A, restricted to the matched orders.  Left as fibre B's, every line
+    the wavelength extensions are replaced by those of ``fibre_a``, the same
+    exposure's fibre A, restricted to the matched orders.  Left as fibre B's, every line
     would be labelled ~0.3 pixels (some 0.25 km/s) to the red.
 
     Products land next to their inputs unless ``outdir`` says otherwise; a
@@ -580,9 +581,8 @@ def write_products(template: Spectrum, products: dict[str, np.ndarray],
     else:
         raise ValueError(f"Template {base!r} is not a fibre B S2D product")
 
-    twin = _fibre_a_twin(template, inputs)
-    keep = match_orders(twin.wave, template.wave)
-    with fits.open(twin.filename) as hdul_a:
+    keep = match_orders(fibre_a.wave, template.wave)
+    with fits.open(fibre_a.filename) as hdul_a:
         grid = {ext: hdul_a[ext].data[keep].copy() for ext in WAVE_EXTENSIONS
                 if ext in hdul_a}
 
@@ -608,15 +608,6 @@ def write_products(template: Spectrum, products: dict[str, np.ndarray],
 #: The per-pixel wavelength and pixel-width extensions of an S2D file.
 WAVE_EXTENSIONS = ("WAVEDATA_VAC_BARY", "WAVEDATA_AIR_BARY",
                    "DLLDATA_VAC_BARY", "DLLDATA_AIR_BARY")
-
-
-def _fibre_a_twin(template: Spectrum, inputs: Sequence[Spectrum]) -> Spectrum:
-    """The fibre A spectrum from the same exposure as a fibre B one."""
-    for spec in inputs:
-        if (spec.fiber == "A" and abs(spec.mjd - template.mjd) < 1e-9
-                and abs(spec.angle - template.angle) < 1e-6):
-            return spec
-    raise ValueError(f"No fibre A input from the exposure of {template.filename}")
 
 
 def _filled(a) -> np.ndarray:

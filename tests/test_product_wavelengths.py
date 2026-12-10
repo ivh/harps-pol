@@ -12,15 +12,19 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
-from pyespdr.demod import demodulate_cycles, read_s2d, split_cycles, write_products
+from pyespdr.demod import (
+    WAVE_EXTENSIONS,
+    demodulate_cycles,
+    read_s2d,
+    split_cycles,
+    write_products,
+)
 
 C_KMS = 299792.458
 NPIX = 600
 DLAM = 0.0134            # A per pixel, HARPS near 5300 A
 OFFSET_PX = 0.31         # median offset of fibre B's grid from fibre A's
 SIGMA_PX = 3.18 / 2.3548  # HARPS samples a line FWHM with 3.18 pixels
-WAVE_EXTENSIONS = ("WAVEDATA_VAC_BARY", "WAVEDATA_AIR_BARY",
-                   "DLLDATA_VAC_BARY", "DLLDATA_AIR_BARY")
 START = (5300.0, 5340.0)
 
 
@@ -78,7 +82,7 @@ def test_products_are_labelled_with_the_grid_they_are_on(sequence):
     inputs = [s for cycle in zip(cycles_a, cycles_b)
               for pair in zip(*cycle) for s in pair]
     written = {catg: name for name, catg in write_products(
-        cycles_b[0][0], products, inputs, "V", outdir=str(outdir))}
+        cycles_b[0][0], cycles_a[0][0], products, inputs, "V", outdir=str(outdir))}
 
     with fits.open(written["S2D_POL_I"]) as hdul:
         intensity = hdul["SCIDATA"].data

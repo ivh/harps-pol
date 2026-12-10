@@ -350,7 +350,8 @@ def test_blaze_input_names_fit_a_fits_card():
     inputs = [s for pair in zip(seq_a, seq_b) for s in pair]
 
     with tempfile.TemporaryDirectory() as tmp:
-        written = write_products(seq_b[0], products, inputs, "V", outdir=tmp)
+        written = write_products(seq_b[0], seq_a[0], products, inputs, "V",
+                                 outdir=tmp)
         assert len(written) == 2
         for filename, _ in written:
             header = fits.getheader(filename)

@@ -57,7 +57,8 @@ def demodulate_one(specs_a, specs_b):
     products = demodulate_cycles(cycles_a, cycles_b, null=len(cycles_a[0]) == 4)
     inputs = [s for cycle in zip(cycles_a, cycles_b)
               for pair in zip(*cycle) for s in pair]
-    for filename, catg in write_products(cycles_b[0][0], products, inputs, stokes):
+    for filename, catg in write_products(cycles_b[0][0], cycles_a[0][0], products,
+                                         inputs, stokes):
         print(f"  {catg:15s} {filename}")
 
 if __name__ == "__main__":
